@@ -1,0 +1,665 @@
+---
+title: "RAV_Project"
+output: html_document
+date: "2025-05-13"
+---
+
+```{r}
+# Load the CSV file into a dataframe
+rav_project <- read.csv("Rav_project.csv", stringsAsFactors = TRUE)
+```
+
+
+```{r}
+# Remove columns where all values are NA
+rav_project <- rav_project[, colSums(is.na(rav_project)) < nrow(rav_project)]
+
+
+# Standardizing the column names
+names(rav_project) <- c("Price", "Bedrooms", "Size_m2", "Parking", "Bathrooms",
+                        "Location", "Furniture", "Lift", "Balcony", "Energy_Efficiency")
+
+# View the first rows of the dataframe
+head(rav_project)
+```
+
+```{r}
+# Check the structure
+rav_project$Price=as.numeric(rav_project$Price)
+rav_project$Size_m2=as.numeric(rav_project$Size_m2)
+rav_project$Parking=as.factor(rav_project$Parking)
+rav_project$Lift=as.factor(rav_project$Lift)
+rav_project$Balcony=as.factor(rav_project$Balcony)
+
+str(rav_project)
+```
+
+```{r}
+# Summary of data
+summary(rav_project)
+```
+
+```{r}
+# Subset of numeric columns
+numeric_vars <- rav_project[, c("Price", "Size_m2")]
+
+# Basic pairwise scatterplot matrix
+pairs(numeric_vars, main = "Pairwise Scatterplots", pch = 21, bg = "lightblue")
+
+```
+
+# Boxplots between Price and categorical variables
+
+
+```{r}
+# Price vs Furniture
+boxplot(Price ~ Furniture, data = rav_project,
+        main = "Price by Furniture Type", ylab = "Price", xlab = "Furniture")
+
+# Adjust margins to create space on the bottom
+par(mar = c(8, 4, 4, 2) + 0.1) # Increased bottom margin
+
+# Price vs Location
+boxplot(Price ~ Location, data = rav_project,
+        main = "Price by Location", ylab = "Price", xlab = "", xaxt = 'n')
+
+# Add the custom x-axis with rotated vertical labels
+axis(1, at = 1:nlevels(rav_project$Location), labels = levels(rav_project$Location), las = 2, cex.axis = 0.7)
+
+# Add the x-axis label back
+mtext("Location", side = 1, line = 6.5) # Adjust 'line' to position the label correctly
+
+# Price vs Energy Efficiency
+boxplot(Price ~ Energy_Efficiency, data = rav_project,
+        main = "Price by Energy Efficiency", ylab = "Price", xlab = "Energy Rating")
+
+boxplot(Price ~ Parking, data = rav_project,
+        names = c("No Parking", "Parking"), 
+        main = "Price by Parking Availability")
+
+boxplot(Price ~ Lift, data = rav_project,
+        names = c("No Lift", "Lift"), 
+        main = "Price by Lift Availability")
+
+boxplot(Price ~ Balcony, data = rav_project,
+        names = c("No Balcony", "Balcony"), 
+        main = "Price by Balcony")
+```
+
+# Correlation analysis
+
+
+```{r}
+# Select numeric variables for correlation analysis
+numeric_vars <- rav_project[, sapply(rav_project, is.numeric)] # Select only numeric columns
+
+# Calculate the correlation matrix
+cor_matrix <- cor(numeric_vars, use = "pairwise.complete.obs") # Handle potential NAs
+cor_matrix
+```
+
+```{r}
+# Distribution of Price
+hist(rav_project$Price, main = "Histogram of Price", xlab = "Price", col = "lightblue", border = "black")
+```
+
+
+```{r}
+# Distribution of Size_m2
+hist(rav_project$Size_m2, main = "Histogram of Size (m2)", xlab = "Size (m2)", col = "lightblue", border = "black")
+```
+
+
+```{r}
+# Outlier Detection (using IQR method for Price)
+Q1 <- quantile(rav_project$Price, 0.25)
+Q3 <- quantile(rav_project$Price, 0.75)
+IQR <- Q3 - Q1
+outliers <- rav_project$Price < (Q1 - 1.5 * IQR) | rav_project$Price > (Q3 + 1.5 * IQR)
+table(outliers) # Count the number of outliers
+```
+# Simple Linear Model (Price by Size)
+
+```{r}
+# Create the Linear Model
+model <- lm(Price ~ Size_m2, data = rav_project)
+```
+
+
+```{r}
+# Examine the Model Summary
+summary(model)
+```
+
+```{r}
+# Visualize the Model Fit 
+plot(rav_project$Size_m2, rav_project$Price, 
+     main = "Price vs. Size (m2) with Regression Line",
+     xlab = "Size (m2)", ylab = "Price")
+abline(model, col = "red")  # Add the regression line
+```
+
+```{r}
+# Check Model Assumptions
+# Residual Plot (for Linearity and Homoscedasticity)
+plot(model, 1)
+```
+
+```{r}
+# Calculate residuals
+residuals <- resid(model)
+
+# Create a histogram of residuals
+hist(residuals, main = "Histogram of Residuals", xlab = "Residuals", ylab = "Frequency", col = "lightblue", border = "black")
+```
+
+```{r}
+# Calculate RMSE
+rmse_train <- sqrt(mean(residuals^2))
+rmse_train
+```
+
+```{r}
+# Perform Shapiro-Wilk test
+shapiro_test <- shapiro.test(residuals)
+
+# Print the test results
+print(shapiro_test)
+```
+
+
+```{r}
+# Q-Q Plot (for Normality of Errors)
+plot(model, 2) 
+```
+
+```{r}
+# Create a new data frame for prediction
+new_data <- data.frame(Size_m2 = c(123, 84, 44, 75, 36)) # Example sizes in square meters
+new_data
+```
+
+```{r}
+# Make predictions
+predicted_prices <- predict(model, newdata = new_data)
+predicted_prices
+```
+
+```{r}
+# Combine prediction and the actual prices from Idealista with the new data
+predictions_df <- cbind(new_data, Predicted_Price = predicted_prices, Actual_Price = c(2240, 1300, 1200, 1700, 1070))
+predictions_df
+```
+```{r}
+# Get prediction intervals
+prediction_intervals <- predict(model, newdata = new_data, interval = "prediction", level = 0.95) # 95% confidence interval
+
+# Combine with new data
+predictions_df <- cbind(new_data, prediction_intervals)
+predictions_df
+```
+
+# As observed, there are some lower limits for the confidence intervals that are negative values. It does not make sense, as the prices can only be positive number
+
+
+```{r}
+# Calculate Cook's distance
+cooksd <- cooks.distance(model)
+
+# Plot Cook's distance
+plot(cooksd, main = "Cook's Distance", ylab = "Cook's Distance")
+abline(h = 0.5, col = "red")  # Rule of thumb
+
+```
+
+
+```{r}
+# Identify influential points
+influential <- which(cooksd > 0.5)
+influential
+```
+
+# Testing the model without the influential points
+
+
+```{r}
+# Model without point 50
+model_no50 <- lm(Price ~ Size_m2, data = rav_project[-50, ])
+summary(model_no50)
+```
+
+```{r}
+# Visualize the Model Fit 
+plot(rav_project$Size_m2, rav_project$Price, 
+     main = "Price vs. Size (m2) with Regression Line (Without point 50)",
+     xlab = "Size (m2)", ylab = "Price")
+abline(model_no50, col = "red")  # Add the regression line
+```
+
+```{r}
+# Residual analysis for model_no50
+residuals_no50 <- resid(model_no50)
+hist(residuals_no50, main = "Histogram of Residuals (Without point 50)", xlab = "Residuals", ylab = "Frequency")
+shapiro.test(residuals_no50)
+plot(model_no50, 1)  # Residuals vs. Fitted
+plot(model_no50, 2)  # Q-Q plot
+```
+
+
+```{r}
+# Model without point 100
+model_no100 <- lm(Price ~ Size_m2, data = rav_project[-100, ])
+summary(model_no100)
+```
+
+```{r}
+# Visualize the Model Fit 
+plot(rav_project$Size_m2, rav_project$Price, 
+     main = "Price vs. Size (m2) with Regression Line (Without point 100)",
+     xlab = "Size (m2)", ylab = "Price")
+abline(model_no100, col = "red")  # Add the regression line
+```
+
+```{r}
+# Residual analysis for model_no100
+residuals_no100 <- resid(model_no100)
+hist(residuals_no100, main = "Histogram of Residuals (Without point 100)", xlab = "Residuals", ylab = "Frequency")
+shapiro.test(residuals_no100)
+plot(model_no100, 1)
+plot(model_no100, 2)
+```
+
+```{r}
+# Model without points 50 and 100
+model_no50_no100 <- lm(Price ~ Size_m2, data = rav_project[-c(50, 100), ])
+summary(model_no50_no100)
+```
+
+```{r}
+# Visualize the Model Fit 
+plot(rav_project$Size_m2, rav_project$Price, 
+     main = "Price vs. Size (m2) with Regression Line (Without points 50 and 100)",
+     xlab = "Size (m2)", ylab = "Price")
+abline(model_no50_no100, col = "red")  # Add the regression line
+```
+
+```{r}
+# Residual analysis for model_no50_no100
+residuals_no50_no100 <- resid(model_no50_no100)
+hist(residuals_no50_no100, main = "Histogram of Residuals (Without points 50 and 100)", xlab = "Residuals", ylab = "Frequency")
+shapiro.test(residuals_no50_no100)
+plot(model_no50_no100, 1)
+plot(model_no50_no100, 2)
+```
+
+# Model without interactions (Stepwise selection)
+
+```{r}
+# Null model (intercept only)
+null_model <- lm(Price ~ 1, data = rav_project)
+summary(null_model)
+```
+
+```{r}
+# Full model
+full_model <- lm(Price ~ Bedrooms + Size_m2 + Parking + Bathrooms + Location + Furniture + Lift + Balcony + Energy_Efficiency, data = rav_project)
+```
+
+```{r}
+AIC(full_model)
+```
+
+```{r}
+# Perform stepwise selection
+stepwise_model_null <- step(null_model,
+                             scope = list(lower = formula(null_model),
+                                          upper = formula(full_model)),
+                             direction = "both",
+                             trace = FALSE)
+summary(stepwise_model_null)
+```
+
+```{r}
+AIC(stepwise_model_null)
+```
+
+```{r}
+# Residual analysis for the stepwise model
+residuals_stepwise <- resid(stepwise_model_null)
+```
+
+```{r}
+# Histogram of residuals
+hist(residuals_stepwise, main = "Histogram of Residuals (Stepwise)", xlab = "Residuals", ylab = "Frequency")
+```
+
+
+```{r}
+# Q-Q plot of residuals
+plot(stepwise_model_null, 2)  # Q-Q plot
+
+```
+
+```{r}
+# Residuals vs. Fitted values plot
+plot(stepwise_model_null, 1)  # Residuals vs. Fitted
+```
+
+```{r}
+# Calculate RMSE
+rmse_stepwise <- sqrt(mean(residuals_stepwise^2))
+rmse_stepwise
+```
+
+
+```{r}
+# Shapiro-Wilk test
+shapiro.test(residuals_stepwise)
+```
+
+```{r}
+library(car)
+# Calculate VIFs
+vif_values <- vif(stepwise_model_null) 
+
+# Print the VIFs
+print(vif_values)
+```
+
+```{r}
+# Calculate Cook's distance
+cooksd_stepwise <- cooks.distance(stepwise_model_null)
+
+# Plot Cook's distance
+plot(cooksd_stepwise, main = "Cook's Distance", ylab = "Cook's Distance")
+abline(h = 0.5, col = "red")  # Threshold line
+```
+
+```{r}
+# Identify influential points
+influential_cooksd_0.5_stepwise <- which(cooksd_stepwise > 0.5)
+influential_cooksd_0.5_stepwise
+```
+
+# Model without Energy Efficiency
+
+```{r}
+model_we = lm(Price ~ Size_m2 + Furniture + Parking + Bathrooms, data = rav_project)
+```
+
+
+```{r}
+summary(model_we)
+```
+
+```{r}
+AIC(model_we)
+```
+
+```{r}
+# Residual analysis for the model without energy efficiency
+residuals_we <- resid(model_we)
+```
+
+
+```{r}
+# Histogram of residuals
+hist(residuals_we, main = "Histogram of Residuals", xlab = "Residuals", ylab = "Frequency")
+```
+
+
+```{r}
+# Q-Q plot of residuals
+plot(model_we, 2)  # Q-Q plot
+
+```
+
+```{r}
+# Residuals vs. Fitted values plot
+plot(model_we, 1)  # Residuals vs. Fitted
+```
+
+```{r}
+# Calculate RMSE
+rmse_we <- sqrt(mean(residuals_we^2))
+rmse_we
+```
+
+```{r}
+# Shapiro-Wilk test
+shapiro.test(residuals_we)
+```
+
+```{r}
+# Calculate VIFs
+vif_values_we <- vif(model_we) 
+
+# Print the VIFs
+print(vif_values_we)
+```
+
+```{r}
+# Calculate Cook's distance
+cooksd_we <- cooks.distance(model_we)
+
+# Plot Cook's distance
+plot(cooksd_we, main = "Cook's Distance", ylab = "Cook's Distance")
+abline(h = 0.5, col = "red")  # Threshold line
+```
+
+```{r}
+# Identify influential points
+influential_cooksd_0.5_we <- which(cooksd_we > 0.5)
+influential_cooksd_0.5_we
+```
+
+# Model without Energy Efficience and Bathrooms
+
+```{r}
+model_web = lm(Price ~ Size_m2 + Furniture + Parking, data = rav_project)
+```
+
+
+```{r}
+summary(model_web)
+```
+
+```{r}
+AIC(model_web)
+```
+
+```{r}
+# Residual analysis for the model without energy effiency and bathrooms
+residuals_web <- resid(model_web)
+```
+
+
+```{r}
+# Histogram of residuals
+hist(residuals_web, main = "Histogram of Residuals", xlab = "Residuals", ylab = "Frequency")
+```
+
+
+```{r}
+# Q-Q plot of residuals
+plot(model_web, 2)  # Q-Q plot
+
+```
+
+```{r}
+# Residuals vs. Fitted values plot
+plot(model_web, 1)  # Residuals vs. Fitted
+```
+
+```{r}
+# Calculate RMSE
+rmse_web <- sqrt(mean(residuals_web^2))
+rmse_web
+```
+
+
+```{r}
+# Shapiro-Wilk test
+shapiro.test(residuals_web)
+```
+
+```{r}
+# Calculate VIFs
+vif_values_web <- vif(model_web) 
+
+# Print the VIFs
+print(vif_values_web)
+```
+
+```{r}
+# Calculate Cook's distance
+cooksd_web <- cooks.distance(model_web)
+
+# Plot Cook's distance
+plot(cooksd_web, main = "Cook's Distance", ylab = "Cook's Distance")
+abline(h = 0.5, col = "red")  # Threshold line
+```
+
+```{r}
+# Identify influential points
+influential_cooksd_0.5_web <- which(cooksd_web > 0.5)
+influential_cooksd_0.5_web
+```
+
+# We chose the Model without the Energy Efficiency covariate (Price ~ Size_m2 + Furniture + Parking + Bathrooms)
+
+# Prediction using a Validation Set (New data) from Idealista
+
+# Loading the new data
+
+```{r}
+new_data_for_prediction <- read.csv("New_Data_Prediction.csv")
+```
+
+
+```{r}
+new_data_for_prediction$Price <- as.numeric(new_data_for_prediction$Price)
+new_data_for_prediction$Size_m2 <- as.numeric(new_data_for_prediction$Size_m2)
+new_data_for_prediction$Furniture <- as.factor(new_data_for_prediction$Furniture)
+new_data_for_prediction$Parking <- as.factor(new_data_for_prediction$Parking)
+```
+
+
+# Checking the structure of the new data
+
+
+```{r}
+str(new_data_for_prediction)
+```
+
+
+```{r}
+predicted_prices_new_data <- predict(model_we, newdata = new_data_for_prediction)
+```
+
+
+```{r}
+# View the predictions
+print(predicted_prices_new_data)
+```
+
+# Comparing the Actual Price with the Predicted Price
+
+
+```{r}
+new_data_with_predictions <- cbind(new_data_for_prediction, Predicted_Price = predicted_prices_new_data)
+print(new_data_with_predictions)
+```
+
+
+```{r}
+prediction_intervals_new_data <- predict(model_we, newdata = new_data_for_prediction, interval = "prediction", level = 0.95)
+new_data_with_prediction_intervals <- cbind(new_data_for_prediction, prediction_intervals_new_data)
+print(new_data_with_prediction_intervals)
+```
+
+# As observed, there are some lower limits for the confidence intervals that are negative values. It does not make sense, as the prices can only be positive number
+
+# Model with interactions
+
+
+```{r}
+null_model_int <- lm(Price ~ 1, data = rav_project)
+
+# Full model: all main effects + all pairwise (2-way) interactions
+full_model_int <- lm(Price ~ (. ^ 2), data = rav_project)
+
+# Stepwise selection considering all interactions
+step_model_int <- step(null_model_int,
+                   scope = list(lower = null_model_int, upper = full_model_int),
+                   direction = "both")
+
+summary(step_model_int)
+```
+
+
+# There are Continuous x Categorical interactions between Size and Energy Efficiency
+
+
+```{r}
+AIC(step_model_int)
+```
+
+```{r}
+# Residual analysis for the model with interactions
+residuals_interaction <- resid(step_model_int)
+hist(residuals_interaction, main = "Histogram of Residuals (Interaction Model)", xlab = "Residuals", ylab = "Frequency")
+plot(step_model_int, 2) # Q-Q plot
+plot(step_model_int, 1) # Residuals vs. Fitted values plot
+rmse_interaction <- sqrt(mean(residuals_interaction^2))
+print(paste("RMSE for step_model_int:", rmse_interaction))
+shapiro.test(residuals_interaction)
+```
+
+
+```{r}
+# Check for multicollinearity (VIF)
+vif_values_int <- vif(step_model_int)
+print("VIF values for step_model_int:")
+print(vif_values_int)
+```
+
+```{r}
+# Calculate Cook's distance
+cooksd_int <- cooks.distance(step_model_int)
+plot(cooksd_int, main = "Cook's Distance (Interaction Model", ylab = "Cook's Distance")
+abline(h = 0.5, col = "red") # Threshold line
+```
+
+```{r}
+influential_cooksd_int <- which(cooksd_int > 0.5)
+print("Influential points (Cook's Distance > 0.5) for step_model_int:")
+print(influential_cooksd_int)
+```
+
+# Testing the Prediction of the model with interactions
+
+
+# Loading the New data (only one entry)
+
+```{r}
+new_input_data <- data.frame(
+  Size_m2 = 125,
+  Furniture = factor("Furnished", levels = levels(rav_project$Furniture)),
+  Parking = factor("1", levels = levels(rav_project$Parking)),
+  Energy_Efficiency = factor("D", levels = levels(rav_project$Energy_Efficiency)), 
+  Bathrooms = 2
+)
+```
+
+
+```{r}
+new_input_data$Size_m2 <- as.numeric(new_input_data$Size_m2)
+```
+
+
+```{r}
+predicted_price_interaction <- predict(step_model_int, newdata = new_input_data)
+print(predicted_price_interaction)
+```
+# The Actual Price of this apartment is 2000 and the Predicted Price from the Model without interactions was 2894.735. The Predicted Price from the Model with interactions is 2826.449
